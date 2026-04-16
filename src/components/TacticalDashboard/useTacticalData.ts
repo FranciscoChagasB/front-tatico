@@ -16,9 +16,7 @@ export interface RiscoHex {
 
 export interface ViaturaPos {
   viatura_id: string;
-  rua_recomendada: string;
-  lat: number;
-  lon: number;
+  rota: number[][];
   pontos_cobertos: number;
   cor_tática: number[];
 }

@@ -229,57 +229,68 @@ export default function TacticalDashboard() {
                   </div>
                 ) : diagnostico ? (
                   <div className="space-y-5 border-t border-gray-800 pt-5">
-                    <div className={`p-4 rounded-lg border ${
-                      diagnostico.tipologia_sugerida.includes('Risco Baixo') || diagnostico.tipologia_sugerida.includes('Monitoramento')
-                        ? 'bg-green-950/30 border-green-900/50' 
-                        : 'bg-red-950/30 border-red-900/50'
-                    }`}>
-                      <div className="flex items-start gap-3">
-                        {diagnostico.tipologia_sugerida.includes('Risco Baixo') || diagnostico.tipologia_sugerida.includes('Monitoramento') ? (
-                          <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                        ) : (
-                          <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-                        )}
-                        <div>
-                          <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Avaliação do Detetive (I.A.)</p>
-                          <p className={`text-sm font-bold leading-snug ${
-                            diagnostico.tipologia_sugerida.includes('Risco Baixo') || diagnostico.tipologia_sugerida.includes('Monitoramento') ? 'text-green-400' : 'text-red-400'
-                          }`}>
-                            {diagnostico.tipologia_sugerida}
-                          </p>
-                        </div>
+                    
+                    {/* DEFESA CONTRA ERROS DA API */}
+                    {diagnostico.erro ? (
+                      <div className="p-4 bg-red-950/50 border border-red-900 rounded-lg text-center">
+                        <AlertTriangle className="w-6 h-6 text-red-500 mx-auto mb-2" />
+                        <p className="text-xs text-red-400 font-mono">{diagnostico.erro}</p>
                       </div>
-                    </div>
-
-                    <div>
-                      <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-3 flex items-center gap-1 group relative">
-                        Fatores de Risco Identificados
-                      </h3>
-                      <div className="space-y-3">
-                        {diagnostico.fatores_de_risco.map((fator, i) => {
-                          const isGood = fator.fator.includes('Risco Residual');
-                          return (
-                            <div key={i} className="group">
-                              <div className="flex justify-between text-xs mb-1 font-medium">
-                                <span className={isGood ? 'text-green-500' : 'text-gray-300'}>{fator.fator}</span>
-                                <span className={isGood ? 'text-green-400 font-bold' : 'text-orange-400 font-bold'}>
-                                  {fator.peso_percentual.toFixed(1)}%
-                                </span>
-                              </div>
-                              <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
-                                <div 
-                                  className={`h-full rounded-full transition-all duration-1000 ease-out ${
-                                    isGood ? 'bg-green-500' : 'bg-gradient-to-r from-orange-500 to-red-600'
-                                  }`}
-                                  style={{ width: `${fator.peso_percentual}%` }}
-                                ></div>
-                              </div>
+                    ) : (
+                      <>
+                        <div className={`p-4 rounded-lg border ${
+                          // O sinal de interrogação (?) protege contra o erro de "undefined"
+                          diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento')
+                            ? 'bg-green-950/30 border-green-900/50' 
+                            : 'bg-red-950/30 border-red-900/50'
+                        }`}>
+                          <div className="flex items-start gap-3">
+                            {diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento') ? (
+                              <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
+                            ) : (
+                              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+                            )}
+                            <div>
+                              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Avaliação Tática (I.A.)</p>
+                              <p className={`text-sm font-bold leading-snug ${
+                                diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento') ? 'text-green-400' : 'text-red-400'
+                              }`}>
+                                {diagnostico.tipologia_sugerida}
+                              </p>
                             </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                          </div>
+                        </div>
 
+                        {/* NOVA SESSÃO: PERFIL DE AMEAÇAS ESPECÍFICAS (CRIME E HORA) */}
+                        {diagnostico.ameacas_especificas && diagnostico.ameacas_especificas.length > 0 && (
+                          <div>
+                            <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-3 flex items-center gap-1 group relative">
+                              Assinatura Criminal do Local
+                            </h3>
+                            <div className="space-y-2">
+                              {diagnostico.ameacas_especificas.map((ameaca: any, i: number) => (
+                                <div key={i} className="bg-gray-950 border border-gray-800 p-2.5 rounded group hover:border-gray-600 transition-colors">
+                                  <div className="flex justify-between items-start mb-1.5">
+                                    <span className="text-xs font-bold text-gray-200 uppercase truncate max-w-[200px]" title={ameaca.crime}>
+                                      {ameaca.crime}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-orange-400 bg-orange-950/30 px-1.5 rounded border border-orange-900/50">
+                                      {ameaca.vulnerabilidade}%
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                                    <span className="bg-gray-900 px-1.5 py-0.5 rounded font-mono border border-gray-800 flex items-center gap-1">
+                                      <History className="w-3 h-3" /> {ameaca.faixa_horario}
+                                    </span>
+                                    <span>({ameaca.ocorrencias_historicas} regs)</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 ) : null}
 
