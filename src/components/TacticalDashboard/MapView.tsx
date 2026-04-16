@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import DeckGL from '@deck.gl/react';
 import { H3HexagonLayer } from '@deck.gl/geo-layers';
-import { ScatterplotLayer } from '@deck.gl/layers';
+import { ScatterplotLayer, PolygonLayer } from '@deck.gl/layers';
 import { FlyToInterpolator } from '@deck.gl/core';
 import Map from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -10,6 +10,7 @@ import { RiscoHex } from './useTacticalData';
 
 interface MapViewProps {
   data?: RiscoHex[];
+  poligonosAis?: any[][]; // NOVO: As bordas das AIS
   rota: any;
   mostrarRota: boolean;
   modoMapa: 'risco' | 'vulnerabilidade' | 'previsao' | 'historico';
@@ -21,7 +22,7 @@ interface MapViewProps {
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 
 export default function MapView({ 
-  data = [], rota, mostrarRota, modoMapa, periodoHistorico, focusHexId, onHexClick 
+  data = [], poligonosAis = [], rota, mostrarRota, modoMapa, periodoHistorico, focusHexId, onHexClick 
 }: MapViewProps) {
   
   const [viewState, setViewState] = useState({
@@ -29,23 +30,18 @@ export default function MapView({
     transitionDuration: 0, transitionInterpolator: undefined as any
   });
 
-  // A MÁGICA DA CÂMARA ATUALIZADA
   const voarParaHexagono = useCallback((hex_id: string, zoomNivelBase: number = 14.5) => {
     try {
       const [lat, lng] = cellToLatLng(hex_id);
       
       setViewState((prev) => {
-        // Se a câmara já estiver com um zoom bom (maior que 13.5), mantemos o zoom
-        // atual do utilizador e apenas "arrastamos" a câmara para o lado.
-        // Se estiver muito longe, damos zoom in até ao nível 14.5 (mais suave que o antigo 16).
         const zoomFinal = prev.zoom >= 13.5 ? prev.zoom : zoomNivelBase;
-
         return {
           ...prev,
           longitude: lng,
           latitude: lat,
           zoom: zoomFinal,
-          transitionDuration: 1000, // Transição mais rápida (1 segundo)
+          transitionDuration: 1000,
           transitionInterpolator: new FlyToInterpolator()
         };
       });
@@ -53,12 +49,70 @@ export default function MapView({
   }, []);
 
   useEffect(() => { 
-    // Quando o Painel Lateral ou o Clique muda o Foco, a câmara voa para o nível 14.5
     if (focusHexId) voarParaHexagono(focusHexId, 14.5); 
   }, [focusHexId, voarParaHexagono]);
 
+  // NOVO: Quando a malha de dados muda (O utilizador clicou em "Confirmar"), calcula o Centro e Voa!
+  useEffect(() => {
+    if (data.length > 0 && !focusHexId) {
+      let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+      
+      data.forEach(d => {
+        const [lat, lng] = cellToLatLng(d.hex_id);
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+      });
+
+      const centerLat = (minLat + maxLat) / 2;
+      const centerLng = (minLng + maxLng) / 2;
+      
+      const latDiff = maxLat - minLat;
+      const lngDiff = maxLng - minLng;
+      const maxDiff = Math.max(latDiff, lngDiff);
+      
+      let zoomCalculado = 12;
+      if (maxDiff > 0) {
+        // Aumentamos o recuo de forma razoável
+        zoomCalculado = Math.log2(360 / maxDiff) - 4.5;
+        
+        // A MÁGICA: Baixamos o "chão" (mínimo) de 8.0 para 6.5
+        // Agora o mapa tem permissão para se afastar muito mais!
+        zoomCalculado = Math.min(Math.max(zoomCalculado, 6.5), 11.5); 
+      }
+
+      setViewState(prev => ({
+        ...prev,
+        longitude: centerLng,
+        latitude: centerLat,
+        zoom: zoomCalculado,
+        transitionDuration: 1500,
+        transitionInterpolator: new FlyToInterpolator()
+      }));
+    }
+  }, [data, focusHexId]);
+
   const layers = useMemo(() => {
     const list = [];
+
+    // 1. CAMADA DE BORDAS (AIS POLYGONS) - Fica por baixo dos hexágonos
+    if (poligonosAis && poligonosAis.length > 0) {
+      list.push(
+        new PolygonLayer({
+          id: 'ais-borders',
+          data: poligonosAis,
+          pickable: false,
+          stroked: true,
+          filled: false,
+          lineWidthMinPixels: 2,
+          getPolygon: (d: any) => d,
+          // Cor azul néon vibrante para as fronteiras
+          getLineColor: [56, 189, 248, 255], 
+          getLineWidth: 20, // Linha grossa visível de longe
+        })
+      );
+    }
 
     const getDadosDecisao = (d: RiscoHex) => {
       if (modoMapa === 'historico') {
@@ -103,7 +157,6 @@ export default function MapView({
           filled: true,
           getHexagon: (d: any) => d.hex_id,
           getFillColor: (d: any) => getHexColor(getDadosDecisao(d).nivel),
-          
           getLineColor: (d: any) => d.hex_id === focusHexId ? [255, 255, 255, 255] : [255, 255, 255, 15],
           getLineWidth: (d: any) => d.hex_id === focusHexId ? 3 : 1,
           lineWidthUnits: 'pixels',
@@ -116,7 +169,6 @@ export default function MapView({
           },
           onClick: (info: any) => {
             if (info.object?.hex_id && onHexClick) {
-              // Apenas avisa o Dashboard. O useEffect lá em cima toma conta do voo!
               onHexClick(info.object.hex_id); 
             }
           }
@@ -140,7 +192,7 @@ export default function MapView({
     }
 
     return list;
-  }, [data, rota, mostrarRota, modoMapa, periodoHistorico, focusHexId, onHexClick]);
+  }, [data, poligonosAis, rota, mostrarRota, modoMapa, periodoHistorico, focusHexId, onHexClick]);
 
   return (
     <div className="relative w-full h-full bg-[#0d1117]">

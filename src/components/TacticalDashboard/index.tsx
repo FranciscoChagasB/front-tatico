@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ShieldAlert, Crosshair, MapPin, Layers, Target, Shield, Map as MapIcon, History, Trash2, ChevronLeft, Activity, AlertTriangle, CheckCircle2, Cctv, Hash } from 'lucide-react';
+import { ShieldAlert, Crosshair, MapPin, Layers, Target, Shield, Map as MapIcon, History, Trash2, ChevronLeft, Activity, AlertTriangle, CheckCircle2, Cctv, Hash, Search, X } from 'lucide-react';
 import MapView from './MapView';
 import { useTacticalData } from './useTacticalData';
+
+const TODAS_AIS = Array.from({ length: 34 }, (_, i) => `AIS${String(i + 1).padStart(2, '0')}`);
 
 export default function TacticalDashboard() {
   const [aisAtivas, setAisAtivas] = useState<string[]>([]);
@@ -13,20 +15,43 @@ export default function TacticalDashboard() {
   const [qtdViaturas, setQtdViaturas] = useState(0);
   const [mostrarRota, setMostrarRota] = useState(true);
   
+  // MODAL STATES
+  const [isAisModalOpen, setIsAisModalOpen] = useState(false);
+  const [aisSearch, setAisSearch] = useState('');
+  
+  const [aisDraft, setAisDraft] = useState<string[]>([]);
+
   const { 
-    dataMalha = [], rotaPatrulha, 
+    dataMalha = [], poligonosAis = [], rotaPatrulha, 
     loadingMapa, loadingRota, gerarPontosBase, limparViaturas,
-    diagnostico, loadingDiag, buscarDiagnostico 
+    diagnostico, loadingDiag, buscarDiagnostico, 
+    ocorrenciasLocal, loadingOcorrencias, buscarOcorrenciasLocal
   } = useTacticalData(aisAtivas);
 
-  const toggleAis = (ais: string) => {
-    setAisAtivas(prev => prev.includes(ais) ? prev.filter(a => a !== ais) : [...prev, ais]);
+  // Abre o modal e copia as AIS reais para o Rascunho
+  const abrirModalAIS = () => {
+    setAisDraft([...aisAtivas]);
+    setIsAisModalOpen(true);
+  };
+
+  // Quando clica num botão de AIS DENTRO do modal
+  const toggleAisDraft = (ais: string) => {
+    setAisDraft(prev => prev.includes(ais) ? prev.filter(a => a !== ais) : [...prev, ais]);
+  };
+
+  // Botão "Confirmar e Analisar"
+  const confirmarSelecaoAIS = () => {
+    setAisAtivas(aisDraft);
     setFocusHexId(null);
+    setIsAisModalOpen(false);
   };
 
   useEffect(() => {
-    if (focusHexId) buscarDiagnostico(focusHexId);
-  }, [focusHexId, buscarDiagnostico]);
+    if (focusHexId) {
+      buscarDiagnostico(focusHexId);
+      buscarOcorrenciasLocal(focusHexId);
+    }
+  }, [focusHexId, buscarDiagnostico, buscarOcorrenciasLocal]);
 
   const getNivel = (score: number, isHistorico: boolean) => {
     if (isHistorico) {
@@ -55,20 +80,89 @@ export default function TacticalDashboard() {
       .slice(0, 10);
   }, [dataMalha, modoMapa, periodoHistorico]);
 
-  // Função para encontrar os dados brutos do hexágono focado na malha atual
   const getDadosFoco = () => {
     if (!focusHexId) return null;
     return dataMalha.find(h => h.hex_id === focusHexId);
   };
   const dadosFoco = getDadosFoco();
 
+  const aisFiltradas = TODAS_AIS.filter(ais => ais.toLowerCase().includes(aisSearch.toLowerCase()));
+
   return (
-    <div className="flex h-screen bg-black text-white font-sans overflow-hidden">
-      
-      {/* SIDEBAR ESQUERDA */}
+    <div className="flex h-screen bg-black text-white font-sans overflow-hidden relative">
+      {isAisModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="bg-gray-900 border border-gray-700 rounded-xl w-[600px] max-h-[85vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
+            
+            <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950 rounded-t-xl">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-blue-500"/> Matriz de Territórios
+                </h2>
+                <p className="text-xs text-gray-400 mt-1">Selecione as Áreas Integradas de Segurança para análise</p>
+              </div>
+              <button onClick={() => setIsAisModalOpen(false)} className="text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 p-2 rounded-lg transition-colors">
+                <X className="w-5 h-5"/>
+              </button>
+            </div>
+
+            <div className="p-5 border-b border-gray-800 space-y-4 bg-gray-900">
+              <div className="relative">
+                <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-500" />
+                <input
+                  type="text"
+                  placeholder="Buscar por AIS (Ex: AIS12)..."
+                  value={aisSearch}
+                  onChange={e => setAisSearch(e.target.value)}
+                  className="w-full bg-gray-950 border border-gray-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white outline-none focus:border-blue-500 transition-colors"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => setAisDraft(TODAS_AIS)} className="flex-1 py-2 text-xs font-bold uppercase tracking-wider bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700 transition-colors">
+                  Selecionar Todas
+                </button>
+                <button onClick={() => setAisDraft([])} className="flex-1 py-2 text-xs font-bold uppercase tracking-wider bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700 transition-colors">
+                  Limpar Seleção
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1 custom-scrollbar bg-[#0a0a0a]">
+              {aisFiltradas.length === 0 ? (
+                <div className="text-center text-gray-500 py-10 text-sm">Nenhuma AIS encontrada com "{aisSearch}"</div>
+              ) : (
+                <div className="grid grid-cols-4 gap-3">
+                  {aisFiltradas.map(ais => (
+                    <button
+                      key={ais}
+                      onClick={() => toggleAisDraft(ais)}
+                      className={`py-3 px-2 rounded-lg text-sm font-mono font-bold transition-all duration-200 ${
+                        aisDraft.includes(ais) 
+                          ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.3)] border border-blue-400 scale-105' 
+                          : 'bg-gray-900 text-gray-400 border border-gray-800 hover:bg-gray-800 hover:text-white hover:border-gray-600'
+                      }`}
+                    >
+                      {ais}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 border-t border-gray-800 bg-gray-950 rounded-b-xl flex justify-between items-center">
+              <span className="text-sm font-bold text-gray-400">
+                <span className="text-blue-400">{aisDraft.length}</span> / 34 ativas
+              </span>
+              <button onClick={confirmarSelecaoAIS} className="py-2.5 px-8 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg transition-colors shadow-lg">
+                Confirmar e Analisar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="w-[400px] bg-[#0a0a0a] border-r border-gray-800 flex flex-col z-10 shadow-2xl overflow-y-auto custom-scrollbar">
         
-        {/* HEADER GERAL */}
         <div className="p-5 border-b border-gray-800 bg-gray-900 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(37,99,235,0.5)]">
@@ -81,10 +175,8 @@ export default function TacticalDashboard() {
           </div>
         </div>
 
-        {/* CONTEÚDO DINÂMICO DA SIDEBAR */}
         <div className="p-5 space-y-6 flex-1 relative">
           
-          {/* === PAINEL DE INFORMAÇÕES (RAIO-X) === */}
           {focusHexId ? (
             <div className="animate-in fade-in slide-in-from-right-4 duration-300">
               <button 
@@ -101,7 +193,6 @@ export default function TacticalDashboard() {
                 </div>
                 <p className="text-[10px] font-mono text-gray-500 mb-5 border-b border-gray-800 pb-3">ID: {focusHexId}</p>
 
-                {/* DADOS BRUTOS (Estatística do Banco) */}
                 {dadosFoco && (
                   <div className="grid grid-cols-2 gap-3 mb-6">
                     <div className="bg-gray-950 p-3 rounded border border-gray-800">
@@ -131,7 +222,6 @@ export default function TacticalDashboard() {
                   </div>
                 )}
 
-                {/* DADOS DA I.A. EXPLICÁVEL */}
                 {loadingDiag ? (
                   <div className="flex flex-col items-center justify-center py-6 border-t border-gray-800">
                     <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
@@ -139,7 +229,6 @@ export default function TacticalDashboard() {
                   </div>
                 ) : diagnostico ? (
                   <div className="space-y-5 border-t border-gray-800 pt-5">
-                    
                     <div className={`p-4 rounded-lg border ${
                       diagnostico.tipologia_sugerida.includes('Risco Baixo') || diagnostico.tipologia_sugerida.includes('Monitoramento')
                         ? 'bg-green-950/30 border-green-900/50' 
@@ -163,7 +252,9 @@ export default function TacticalDashboard() {
                     </div>
 
                     <div>
-                      <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-3">Fatores de Risco Identificados</h3>
+                      <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-3 flex items-center gap-1 group relative">
+                        Fatores de Risco Identificados
+                      </h3>
                       <div className="space-y-3">
                         {diagnostico.fatores_de_risco.map((fator, i) => {
                           const isGood = fator.fator.includes('Risco Residual');
@@ -191,43 +282,87 @@ export default function TacticalDashboard() {
 
                   </div>
                 ) : null}
+
+                <div className="mt-6 border-t border-gray-800 pt-5">
+                  <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-4 flex items-center gap-2">
+                    <History className="w-3 h-3" /> Registro de Atividades (14d)
+                  </h3>
+
+                  {loadingOcorrencias ? (
+                    <div className="animate-pulse space-y-2">
+                      <div className="h-10 bg-gray-900 rounded"></div>
+                      <div className="h-10 bg-gray-900 rounded"></div>
+                    </div>
+                  ) : ocorrenciasLocal && ocorrenciasLocal.length > 0 ? (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                      {ocorrenciasLocal.map((oc, i) => (
+                        <div key={i} className="bg-gray-950 border-l-2 border-red-600 p-2.5 rounded-r flex justify-between items-center group hover:bg-gray-900 transition-colors">
+                          <div className="flex flex-col">
+                            <span className="text-[10px] font-bold text-gray-200 uppercase truncate max-w-[180px]" title={oc.tipo}>
+                              {oc.tipo}
+                            </span>
+                            <span className="text-[9px] text-gray-500 font-mono">ID: {oc.id}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] font-mono text-red-500/80 bg-red-950/20 px-1.5 py-0.5 rounded border border-red-900/30">
+                              {oc.data}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-gray-950 rounded border border-dashed border-gray-800 text-center">
+                      <span className="text-[10px] text-gray-600 uppercase">Nenhum registro bruto neste período</span>
+                    </div>
+                  )}
+                </div>
+
               </div>
             </div>
           ) : (
-            // === PAINEL GERAL (Quando não há hexágono selecionado) ===
             <div className="animate-in fade-in duration-300 space-y-6">
               
-              <div>
-                <h3 className="text-xs text-gray-500 uppercase font-bold mb-3 flex items-center gap-2"><MapPin className="w-4 h-4" /> Setores (AIS)</h3>
-                <div className="flex flex-wrap gap-2">
-                  {['AIS01', 'AIS02', 'AIS03', 'AIS04', 'AIS05', 'AIS06'].map(ais => (
-                    <button
-                      key={ais} onClick={() => toggleAis(ais)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
-                        aisAtivas.includes(ais) ? 'bg-blue-600 text-white shadow-lg border border-blue-500' : 'bg-gray-800 text-gray-400 border border-gray-700 hover:text-white'
-                      }`}
-                    >
-                      {ais}
-                    </button>
-                  ))}
+              <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+                <div className="flex justify-between items-center mb-3">
+                  <h3 className="text-xs text-gray-500 uppercase font-bold flex items-center gap-2"><MapPin className="w-4 h-4" /> Território</h3>
+                  <span className="text-[10px] font-bold bg-blue-900/40 text-blue-400 px-2 py-0.5 rounded border border-blue-800/50">
+                    {aisAtivas.length}/34 AIS
+                  </span>
                 </div>
+                
+                <button 
+                  onClick={abrirModalAIS} 
+                  className="w-full py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm font-bold text-gray-300 transition-colors flex items-center justify-center gap-2"
+                >
+                  <MapPin className="w-4 h-4"/> Selecionar Matriz Geográfica
+                </button>
+
+                {aisAtivas.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {aisAtivas.slice(0, 5).map(ais => (
+                      <span key={ais} className="text-[10px] font-mono bg-blue-600/20 text-blue-300 border border-blue-800/50 px-1.5 py-0.5 rounded">{ais}</span>
+                    ))}
+                    {aisAtivas.length > 5 && <span className="text-[10px] text-gray-500 py-0.5">+{aisAtivas.length - 5} outras</span>}
+                  </div>
+                )}
               </div>
 
               <div className="bg-gray-900 border border-gray-800 rounded-lg p-3">
                 <h3 className="text-xs text-gray-500 uppercase font-bold mb-3 flex items-center gap-2"><MapIcon className="w-4 h-4" /> Camadas Operacionais</h3>
                 <div className="flex flex-col gap-2">
                   <button onClick={() => setModoMapa('risco')} className={`flex items-center gap-3 p-2 text-sm text-left border rounded transition-colors ${modoMapa === 'risco' ? 'bg-orange-900/30 border-orange-500 text-orange-400' : 'border-gray-800 text-gray-400 hover:bg-gray-800'}`}>
-                    <Target className="w-4 h-4" /> Áreas de Risco (I.A. Pura)
+                    <Target className="w-4 h-4" /> Áreas de Risco <span className="text-[10px] ml-auto opacity-50 bg-black/50 px-1.5 rounded">I.A.</span>
                   </button>
                   <button onClick={() => setModoMapa('vulnerabilidade')} className={`flex items-center gap-3 p-2 text-sm text-left border rounded transition-colors ${modoMapa === 'vulnerabilidade' ? 'bg-blue-900/30 border-blue-500 text-blue-400' : 'border-gray-800 text-gray-400 hover:bg-gray-800'}`}>
-                    <Shield className="w-4 h-4" /> Vulnerabilidade (I.A. vs Câmeras)
+                    <Shield className="w-4 h-4" /> Vulnerabilidade <span className="text-[10px] ml-auto opacity-50 bg-black/50 px-1.5 rounded">Defesa</span>
                   </button>
                   <button onClick={() => setModoMapa('previsao')} className={`flex items-center gap-3 p-2 text-sm text-left border rounded transition-colors ${modoMapa === 'previsao' ? 'bg-purple-900/30 border-purple-500 text-purple-400' : 'border-gray-800 text-gray-400 hover:bg-gray-800'}`}>
-                    <MapIcon className="w-4 h-4" /> Previsão Tática (Próxima Semana)
+                    <MapIcon className="w-4 h-4" /> Previsão Tática <span className="text-[10px] ml-auto opacity-50 bg-black/50 px-1.5 rounded">1 Semana</span>
                   </button>
                   <div className={`p-2 border rounded transition-colors ${modoMapa === 'historico' ? 'bg-red-900/20 border-red-500' : 'border-gray-800'}`}>
                     <button onClick={() => setModoMapa('historico')} className={`flex items-center gap-3 w-full text-sm text-left ${modoMapa === 'historico' ? 'text-red-400' : 'text-gray-400 hover:text-gray-200'}`}>
-                      <History className="w-4 h-4" /> Histórico Bruto (Crimes Reais)
+                      <History className="w-4 h-4" /> Histórico Bruto <span className="text-[10px] ml-auto opacity-50 bg-black/50 px-1.5 rounded">Real</span>
                     </button>
                     {modoMapa === 'historico' && (
                       <div className="flex gap-1 mt-3">
@@ -320,7 +455,7 @@ export default function TacticalDashboard() {
         )}
         
         <MapView 
-          data={dataMalha} rota={rotaPatrulha} mostrarRota={mostrarRota} 
+          data={dataMalha} poligonosAis={poligonosAis} rota={rotaPatrulha} mostrarRota={mostrarRota} 
           modoMapa={modoMapa} periodoHistorico={periodoHistorico} focusHexId={focusHexId}
           onHexClick={(id) => setFocusHexId(id)}
         />
