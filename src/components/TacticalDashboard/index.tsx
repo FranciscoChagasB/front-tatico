@@ -14,17 +14,17 @@ export default function TacticalDashboard() {
   const [focusHexId, setFocusHexId] = useState<string | null>(null);
   const [qtdViaturas, setQtdViaturas] = useState(0);
   const [mostrarRota, setMostrarRota] = useState(true);
-  
+
   // MODAL STATES
   const [isAisModalOpen, setIsAisModalOpen] = useState(false);
   const [aisSearch, setAisSearch] = useState('');
-  
+
   const [aisDraft, setAisDraft] = useState<string[]>([]);
 
-  const { 
-    dataMalha = [], poligonosAis = [], rotaPatrulha, 
+  const {
+    dataMalha = [], poligonosAis = [], rotaPatrulha,
     loadingMapa, loadingRota, gerarPontosBase, limparViaturas,
-    diagnostico, loadingDiag, buscarDiagnostico, 
+    diagnostico, loadingDiag, buscarDiagnostico,
     ocorrenciasLocal, loadingOcorrencias, buscarOcorrenciasLocal
   } = useTacticalData(aisAtivas);
 
@@ -93,16 +93,16 @@ export default function TacticalDashboard() {
       {isAisModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
           <div className="bg-gray-900 border border-gray-700 rounded-xl w-[600px] max-h-[85vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
-            
+
             <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950 rounded-t-xl">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-blue-500"/> Matriz de Territórios
+                  <MapPin className="w-5 h-5 text-blue-500" /> Matriz de Territórios
                 </h2>
                 <p className="text-xs text-gray-400 mt-1">Selecione as Áreas Integradas de Segurança para análise</p>
               </div>
               <button onClick={() => setIsAisModalOpen(false)} className="text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 p-2 rounded-lg transition-colors">
-                <X className="w-5 h-5"/>
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -136,11 +136,10 @@ export default function TacticalDashboard() {
                     <button
                       key={ais}
                       onClick={() => toggleAisDraft(ais)}
-                      className={`py-3 px-2 rounded-lg text-sm font-mono font-bold transition-all duration-200 ${
-                        aisDraft.includes(ais) 
-                          ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.3)] border border-blue-400 scale-105' 
+                      className={`py-3 px-2 rounded-lg text-sm font-mono font-bold transition-all duration-200 ${aisDraft.includes(ais)
+                          ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.3)] border border-blue-400 scale-105'
                           : 'bg-gray-900 text-gray-400 border border-gray-800 hover:bg-gray-800 hover:text-white hover:border-gray-600'
-                      }`}
+                        }`}
                     >
                       {ais}
                     </button>
@@ -162,7 +161,7 @@ export default function TacticalDashboard() {
       )}
 
       <div className="w-[400px] bg-[#0a0a0a] border-r border-gray-800 flex flex-col z-10 shadow-2xl overflow-y-auto custom-scrollbar">
-        
+
         <div className="p-5 border-b border-gray-800 bg-gray-900 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(37,99,235,0.5)]">
@@ -176,10 +175,10 @@ export default function TacticalDashboard() {
         </div>
 
         <div className="p-5 space-y-6 flex-1 relative">
-          
+
           {focusHexId ? (
             <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-              <button 
+              <button
                 onClick={() => setFocusHexId(null)}
                 className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-4 bg-gray-900 border border-gray-800 px-3 py-1.5 rounded transition-colors"
               >
@@ -229,8 +228,7 @@ export default function TacticalDashboard() {
                   </div>
                 ) : diagnostico ? (
                   <div className="space-y-5 border-t border-gray-800 pt-5">
-                    
-                    {/* DEFESA CONTRA ERROS DA API */}
+
                     {diagnostico.erro ? (
                       <div className="p-4 bg-red-950/50 border border-red-900 rounded-lg text-center">
                         <AlertTriangle className="w-6 h-6 text-red-500 mx-auto mb-2" />
@@ -238,61 +236,45 @@ export default function TacticalDashboard() {
                       </div>
                     ) : (
                       <>
-                        <div className={`p-4 rounded-lg border ${
-                          // O sinal de interrogação (?) protege contra o erro de "undefined"
-                          diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento')
-                            ? 'bg-green-950/30 border-green-900/50' 
+                        <div className={`p-4 rounded-lg border ${diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento')
+                            ? 'bg-green-950/30 border-green-900/50'
                             : 'bg-red-950/30 border-red-900/50'
-                        }`}>
+                          }`}>
                           <div className="flex items-start gap-3">
-                            {diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento') ? (
-                              <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                            ) : (
-                              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-                            )}
+                            <CheckCircle2 className={`w-5 h-5 shrink-0 mt-0.5 ${diagnostico.tipologia_sugerida?.includes('Tranquilo') ? 'text-green-500' : 'text-red-500'}`} />
                             <div>
                               <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Avaliação Tática (I.A.)</p>
-                              <p className={`text-sm font-bold leading-snug ${
-                                diagnostico.tipologia_sugerida?.includes('Tranquilo') || diagnostico.tipologia_sugerida?.includes('Monitoramento') ? 'text-green-400' : 'text-red-400'
-                              }`}>
-                                {diagnostico.tipologia_sugerida}
-                              </p>
+                              <p className="text-sm font-bold leading-snug">{diagnostico.tipologia_sugerida}</p>
                             </div>
                           </div>
                         </div>
 
-                        {/* NOVA SESSÃO: PERFIL DE AMEAÇAS ESPECÍFICAS (CRIME E HORA) */}
-                        {diagnostico.ameacas_especificas && diagnostico.ameacas_especificas.length > 0 && (
-                          <div>
-                            <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-3 flex items-center gap-1 group relative">
-                              Assinatura Criminal do Local
-                            </h3>
-                            <div className="space-y-2">
-                              {diagnostico.ameacas_especificas.map((ameaca: any, i: number) => (
-                                <div key={i} className="bg-gray-950 border border-gray-800 p-2.5 rounded group hover:border-gray-600 transition-colors">
-                                  <div className="flex justify-between items-start mb-1.5">
-                                    <span className="text-xs font-bold text-gray-200 uppercase truncate max-w-[200px]" title={ameaca.crime}>
-                                      {ameaca.crime}
-                                    </span>
-                                    <span className="text-[10px] font-bold text-orange-400 bg-orange-950/30 px-1.5 rounded border border-orange-900/50">
-                                      {ameaca.vulnerabilidade}%
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 text-[10px] text-gray-500">
-                                    <span className="bg-gray-900 px-1.5 py-0.5 rounded font-mono border border-gray-800 flex items-center gap-1">
-                                      <History className="w-3 h-3" /> {ameaca.faixa_horario}
-                                    </span>
-                                    <span>({ameaca.ocorrencias_historicas} regs)</span>
-                                  </div>
+                        {/* LISTA DE CRIMES ESPECÍFICOS E HORÁRIOS */}
+                        {diagnostico.ameacas_especificas && (
+                          <div className="space-y-3">
+                            <h3 className="text-[10px] text-gray-500 uppercase font-bold">Assinatura Criminal do Local</h3>
+                            {diagnostico.ameacas_especificas.map((ameaca: any, i: number) => (
+                              <div key={i} className="bg-gray-950 border border-gray-800 p-2.5 rounded group">
+                                <div className="flex justify-between items-start mb-1.5">
+                                  <span className="text-xs font-bold text-gray-200 uppercase">{ameaca.crime}</span>
+                                  <span className="text-[10px] font-bold text-orange-400">{ameaca.vulnerabilidade}%</span>
                                 </div>
-                              ))}
-                            </div>
+                                <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                                  <History className="w-3 h-3 text-blue-500" />
+                                  <span>Janela de Risco: <b className="text-gray-300">{ameaca.faixa_horario}</b></span>
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </>
                     )}
                   </div>
-                ) : null}
+                ) : (
+                  <div className="py-10 text-center border border-dashed border-gray-800 rounded-lg">
+                    <p className="text-[10px] text-gray-500 uppercase">Selecione um ponto no mapa para diagnóstico</p>
+                  </div>
+                )}
 
                 <div className="mt-6 border-t border-gray-800 pt-5">
                   <h3 className="text-[10px] text-gray-500 uppercase font-bold mb-4 flex items-center gap-2">
@@ -333,7 +315,7 @@ export default function TacticalDashboard() {
             </div>
           ) : (
             <div className="animate-in fade-in duration-300 space-y-6">
-              
+
               <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
                 <div className="flex justify-between items-center mb-3">
                   <h3 className="text-xs text-gray-500 uppercase font-bold flex items-center gap-2"><MapPin className="w-4 h-4" /> Território</h3>
@@ -341,12 +323,12 @@ export default function TacticalDashboard() {
                     {aisAtivas.length}/34 AIS
                   </span>
                 </div>
-                
-                <button 
-                  onClick={abrirModalAIS} 
+
+                <button
+                  onClick={abrirModalAIS}
                   className="w-full py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm font-bold text-gray-300 transition-colors flex items-center justify-center gap-2"
                 >
-                  <MapPin className="w-4 h-4"/> Selecionar Matriz Geográfica
+                  <MapPin className="w-4 h-4" /> Selecionar Matriz Geográfica
                 </button>
 
                 {aisAtivas.length > 0 && (
@@ -394,19 +376,19 @@ export default function TacticalDashboard() {
                   <label className="text-[10px] text-gray-500 uppercase">Qtd. Disponível (0 = Modo I.A.):</label>
                   <input type="number" min="0" value={qtdViaturas} onChange={(e) => setQtdViaturas(parseInt(e.target.value) || 0)} className="w-full bg-gray-800 text-sm p-2 rounded border border-gray-700 text-white mt-1 outline-none focus:border-blue-500 text-center font-mono" />
                 </div>
-                
+
                 <div className="flex gap-2">
-                  <button 
-                    onClick={() => { setModoMapa('vulnerabilidade'); gerarPontosBase(qtdViaturas).then(() => setMostrarRota(true)); }} 
-                    disabled={loadingRota || aisAtivas.length === 0} 
+                  <button
+                    onClick={() => { setModoMapa('vulnerabilidade'); gerarPontosBase(qtdViaturas).then(() => setMostrarRota(true)); }}
+                    disabled={loadingRota || aisAtivas.length === 0}
                     className="flex-1 py-2.5 px-4 rounded text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 transition-colors"
                   >
                     {loadingRota ? 'Calculando...' : 'Despachar Tropas'}
                   </button>
-                  
+
                   {rotaPatrulha?.frota?.length > 0 && (
-                    <button 
-                      onClick={() => { limparViaturas(); setMostrarRota(false); }} 
+                    <button
+                      onClick={() => { limparViaturas(); setMostrarRota(false); }}
                       title="Recolher Viaturas"
                       className="py-2.5 px-3 rounded text-sm font-bold bg-red-950 hover:bg-red-600 text-red-400 hover:text-white transition-colors border border-red-900 flex items-center justify-center"
                     >
@@ -422,19 +404,18 @@ export default function TacticalDashboard() {
                   <div className="space-y-2 pb-4">
                     {topAreas.map((item, idx) => {
                       const valor = modoMapa === 'historico' ? item[`hist_${periodoHistorico}` as keyof typeof item] as number :
-                                    modoMapa === 'vulnerabilidade' ? item.vulnerabilidade_atual :
-                                    modoMapa === 'risco' ? item.risco_atual : item.risco_1w;
-                      
+                        modoMapa === 'vulnerabilidade' ? item.vulnerabilidade_atual :
+                          modoMapa === 'risco' ? item.risco_atual : item.risco_1w;
+
                       const nivel = getNivel(valor, modoMapa === 'historico');
-                      
+
                       return (
                         <button key={item.hex_id} onClick={() => setFocusHexId(item.hex_id)} className="w-full flex items-center gap-3 p-2 bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-lg group text-left">
-                          <div className={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-white shadow-md ${
-                            nivel === 5 ? 'bg-[#9f1239]' : 
-                            nivel === 4 ? 'bg-[#ef4444]' : 
-                            nivel === 3 ? 'bg-[#f97316]' : 
-                            nivel === 2 ? 'bg-[#eab308]' : 'bg-[#22c55e]'
-                          }`}>
+                          <div className={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-white shadow-md ${nivel === 5 ? 'bg-[#9f1239]' :
+                              nivel === 4 ? 'bg-[#ef4444]' :
+                                nivel === 3 ? 'bg-[#f97316]' :
+                                  nivel === 2 ? 'bg-[#eab308]' : 'bg-[#22c55e]'
+                            }`}>
                             {idx + 1}
                           </div>
                           <div className="flex-1">
@@ -464,9 +445,9 @@ export default function TacticalDashboard() {
             <span className="text-xs font-bold text-blue-400">SINCRONIZANDO MALHA...</span>
           </div>
         )}
-        
-        <MapView 
-          data={dataMalha} poligonosAis={poligonosAis} rota={rotaPatrulha} mostrarRota={mostrarRota} 
+
+        <MapView
+          data={dataMalha} poligonosAis={poligonosAis} rota={rotaPatrulha} mostrarRota={mostrarRota}
           modoMapa={modoMapa} periodoHistorico={periodoHistorico} focusHexId={focusHexId}
           onHexClick={(id) => setFocusHexId(id)}
         />

@@ -26,6 +26,13 @@ export interface FatorRisco {
   peso_percentual: number;
 }
 
+export interface AmeacaEspecifica {
+  crime: string;
+  vulnerabilidade: number;
+  faixa_horario: string;
+  qtd: number;
+}
+
 export interface OcorrenciaBruta {
   id: string;
   tipo: string;
@@ -35,6 +42,7 @@ export interface OcorrenciaBruta {
 export interface DiagnosticoIA {
   tipologia_sugerida: string;
   fatores_de_risco: FatorRisco[];
+  ameacas_especificas?: AmeacaEspecifica[];
   erro?: string;
 }
 
