@@ -4,21 +4,23 @@ export interface RiscoHex {
   hex_id: string;
   peso_cobertura: number;
   nivel_prioridade: number;
-  risco_atual: number;
-  vulnerabilidade_atual: number;
-  risco_1w: number;
-  vulnerabilidade_1w: number;
+  status: string;
+  score_tatico: number;
+  crimes_previstos_48h: number;
+  alvo_principal: string;
+  densidade_historica: number;
   hist_24h: number;
-  hist_48h: number;
   hist_7d: number;
-  hist_14d: number;
+  hist_30d: number;
 }
 
 export interface ViaturaPos {
   viatura_id: string;
+  foco_especializado: string;
+  ais: string;
   rota: number[][];
-  pontos_cobertos: number;
-  cor_tática: number[];
+  qtd_pontos: number;
+  distancia_total_km: number;
 }
 
 export interface FatorRisco {
@@ -51,7 +53,7 @@ const API_URL = process.env.NEXT_PUBLIC_MOTOR_IA_URL || 'http://127.0.0.1:8000/a
 export function useTacticalData(aisAtivas: string[]) {
   const [dataMalha, setDataMalha] = useState<RiscoHex[]>([]);
   const [poligonosAis, setPoligonosAis] = useState<any[][]>([]);
-  const [rotaPatrulha, setRotaPatrulha] = useState<{ frota: ViaturaPos[], minimo_sugerido: number, ideal_sugerido: number }>({ frota: [], minimo_sugerido: 0, ideal_sugerido: 0 });
+  const [rotaPatrulha, setRotaPatrulha] = useState<{ frota: ViaturaPos[] }>({ frota: [] });
   const [loadingMapa, setLoadingMapa] = useState(false);
   const [loadingRota, setLoadingRota] = useState(false);
   const [ocorrenciasLocal, setOcorrenciasLocal] = useState<OcorrenciaBruta[]>([]);
@@ -61,14 +63,13 @@ export function useTacticalData(aisAtivas: string[]) {
   const [loadingDiag, setLoadingDiag] = useState(false);
 
   const limparViaturas = useCallback(() => {
-    setRotaPatrulha({ frota: [], minimo_sugerido: 0, ideal_sugerido: 0 });
+    setRotaPatrulha({ frota: [] });
   }, []);
 
   useEffect(() => {
     limparViaturas();
   }, [aisAtivas, limparViaturas]);
 
-  // EFEITO PRINCIPAL: Busca simultanea
   useEffect(() => {
     const fetchTudo = async () => {
       if (aisAtivas.length === 0) {
@@ -78,28 +79,23 @@ export function useTacticalData(aisAtivas: string[]) {
       }
       setLoadingMapa(true);
       try {
-        // 1. Busca a Malha de Inteligência Artificial
         const queryParams = aisAtivas.map(a => `ais=${a}`).join('&');
         const resMalha = await fetch(`${API_URL}/tatico/sugestoes-cameras?${queryParams}`);
         const jsonMalha = await resMalha.json();
         setDataMalha(jsonMalha || []);
 
-        // 2. Busca os Polígonos Reais das Cercas Virtuais
         const promessasPoligonos = aisAtivas.map(async (ais) => {
           try {
             const resCerca = await fetch(`${API_URL}/tatico/cerca/${ais}`);
             const jsonCerca = await resCerca.json();
             const pontos = jsonCerca?.geom?.points || [];
-            // O DeckGL exige polígonos no formato [[lng, lat], [lng, lat], ...]
             return pontos.map((p: any) => [p.x, p.y]);
           } catch (e) {
-            console.error(`Erro ao buscar borda da ${ais}:`, e);
             return [];
           }
         });
         
         const poligonosEncontrados = await Promise.all(promessasPoligonos);
-        // Filtra os que falharam e guarda no estado
         setPoligonosAis(poligonosEncontrados.filter(p => p.length > 0));
 
       } catch (err) {
@@ -112,20 +108,45 @@ export function useTacticalData(aisAtivas: string[]) {
     fetchTudo();
   }, [aisAtivas]);
 
-  const gerarPontosBase = useCallback(async (qtdViaturas: number) => {
+  const gerarPontosBase = useCallback(async (frotaConfig: string[], distanciaMaxKm: number) => {
     if (aisAtivas.length === 0) {
       alert("Selecione uma AIS primeiro.");
       return;
     }
+    if (frotaConfig.length === 0) {
+      alert("Adicione pelo menos uma viatura na frota.");
+      return;
+    }
+
     try {
       setLoadingRota(true);
-      const queryParams = aisAtivas.map(a => `ais=${a}`).join('&');
-      const res = await fetch(`${API_URL}/tatico/pontos-base?qtd_viaturas=${qtdViaturas}&${queryParams}`);
+      
+      // Constrói o exército! Mapeia cada foco selecionado pelo utilizador para uma viatura e distribui nas AIS ativas
+      const viaturasPayload = frotaConfig.map((foco, index) => {
+        const aisAlvo = aisAtivas[index % aisAtivas.length]; // Distribui de forma circular caso haja mais viaturas que AIS
+        return {
+          id_manual: `VTR-TÁTICA-${(index + 1).toString().padStart(2, '0')}`,
+          tipo_crime_foco: foco,
+          ais_alocada: aisAlvo
+        };
+      });
+
+      const payload = {
+        viaturas: viaturasPayload,
+        distancia_max_km: distanciaMaxKm
+      };
+
+      const res = await fetch(`${API_URL}/tatico/pontos-base`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      
       const json = await res.json();
-      setRotaPatrulha(json || { frota: [], minimo_sugerido: 0, ideal_sugerido: 0 });
+      setRotaPatrulha(json || { frota: [] });
     } catch (err) {
       console.error(err);
-      setRotaPatrulha({ frota: [], minimo_sugerido: 0, ideal_sugerido: 0 });
+      setRotaPatrulha({ frota: [] });
     } finally {
       setLoadingRota(false);
     }
@@ -139,17 +160,16 @@ export function useTacticalData(aisAtivas: string[]) {
       const json = await res.json();
       setDiagnostico(json);
     } catch (err) {
-      console.error("Erro ao buscar diagnóstico:", err);
       setDiagnostico({ tipologia_sugerida: "Erro de Comunicação", fatores_de_risco: [] });
     } finally {
       setLoadingDiag(false);
     }
   }, []);
 
-  const buscarOcorrenciasLocal = useCallback(async (hex_id: string) => {
+  const buscarOcorrenciasLocal = useCallback(async (hex_id: string, periodo: string = '7d') => {
     setLoadingOcorrencias(true);
     try {
-      const res = await fetch(`${API_URL}/tatico/ocorrencias-local/${hex_id}`);
+      const res = await fetch(`${API_URL}/tatico/ocorrencias-local/${hex_id}?periodo=${periodo}`);
       const json = await res.json();
       setOcorrenciasLocal(json || []);
     } catch (err) {
